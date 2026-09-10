@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,10 +6,9 @@
     <title>DVD Screensaver</title>
     <style>
         :root {
-            --primary-accent: #4CAF50;
-            --secondary-color: #ff4081;
-            --background: #131313;
+            --background: #0a0a0a;
             --text-color: #FFFFFF;
+            --glow-color: #4CAF50;
         }
 
         * {
@@ -27,13 +25,20 @@
         body {
             background-color: #000000;
             font-family: Arial, sans-serif;
+            cursor: none;
         }
 
         main {
             position: relative;
             width: 100vw;
             height: 100vh;
-            background-color: #000000;
+            /* Subtle ambient gradient + faint dot-grid instead of flat black */
+            background:
+                radial-gradient(circle at 20% 30%, rgba(255,255,255,0.025), transparent 40%),
+                radial-gradient(circle at 80% 70%, rgba(255,255,255,0.02), transparent 40%),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, transparent 1px, transparent 40px),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.015) 0px, transparent 1px, transparent 40px),
+                var(--background);
         }
 
         .datetime-display {
@@ -48,7 +53,14 @@
             pointer-events: none;
             user-select: none;
             z-index: 1;
-				text-align: right;
+            text-align: right;
+            opacity: 0;
+            animation: fadeIn 1.5s ease forwards;
+            animation-delay: 0.3s;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
         }
 
         .date {
@@ -57,35 +69,128 @@
 
         .dvd-image {
             position: absolute;
+            top: 0;
+            left: 0;
             width: 120px;
             height: auto;
             pointer-events: none;
             user-select: none;
-            transition: filter 0.3s ease;
             z-index: 10;
+            will-change: transform, filter;
+            transition: filter 0.25s ease;
         }
 
         .dvd-image img {
             width: 100%;
             height: auto;
             display: block;
+            /* soft glow trail behind the logo */
+            filter: drop-shadow(0 0 12px var(--glow-color)) drop-shadow(0 0 24px transparent);
+            transition: filter 0.3s ease;
         }
 
-        /* Color variations for bouncing effect */
-        .color-primary {
-            filter: hue-rotate(0deg) brightness(1.2);
+        /* Corner-hit celebration */
+        .dvd-image.corner-hit img {
+            filter: drop-shadow(0 0 18px var(--glow-color)) drop-shadow(0 0 40px var(--glow-color));
         }
 
-        .color-secondary {
-            filter: hue-rotate(180deg) brightness(1.1);
+        .dvd-image.corner-hit {
+            animation: cornerPulse 0.6s ease;
         }
 
-        .color-accent {
-            filter: hue-rotate(90deg) brightness(1.3);
+        @keyframes cornerPulse {
+            0%   { transform: scale(1); }
+            30%  { transform: scale(1.35); }
+            60%  { transform: scale(0.95); }
+            100% { transform: scale(1); }
         }
 
-        .color-default {
-            filter: brightness(1);
+        .corner-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 20;
+            opacity: 0;
+            background: radial-gradient(circle at var(--flash-x, 50%) var(--flash-y, 50%), rgba(255,255,255,0.35), transparent 55%);
+        }
+
+        .corner-flash.active {
+            animation: flashFade 0.7s ease forwards;
+        }
+
+        @keyframes flashFade {
+            0%   { opacity: 1; }
+            100% { opacity: 0; }
+        }
+
+        .corner-banner {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.7);
+            font-size: 42px;
+            font-weight: 800;
+            letter-spacing: 4px;
+            color: var(--text-color);
+            text-shadow: 0 0 20px var(--glow-color), 0 0 40px var(--glow-color);
+            opacity: 0;
+            pointer-events: none;
+            user-select: none;
+            z-index: 21;
+            font-family: Arial, sans-serif;
+        }
+
+        .corner-banner.active {
+            animation: bannerPop 1.4s ease forwards;
+        }
+
+        @keyframes bannerPop {
+            0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
+            15%  { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+            25%  { transform: translate(-50%, -50%) scale(1); }
+            80%  { opacity: 1; }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        /* Confetti particles for corner hit */
+        .particle {
+            position: fixed;
+            width: 8px;
+            height: 8px;
+            border-radius: 2px;
+            pointer-events: none;
+            z-index: 19;
+            top: 0;
+            left: 0;
+            opacity: 0;
+        }
+
+        .particle.burst {
+            animation: particleBurst 0.9s ease-out forwards;
+        }
+
+        @keyframes particleBurst {
+            0% {
+                opacity: 1;
+                transform: translate(0, 0) rotate(0deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(var(--px), var(--py)) rotate(var(--pr));
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .dvd-image.corner-hit,
+            .corner-banner.active,
+            .corner-flash.active,
+            .particle.burst {
+                animation: none !important;
+            }
+            .datetime-display {
+                animation: none;
+                opacity: 1;
+            }
         }
     </style>
 </head>
@@ -95,134 +200,161 @@
             <div class="date" id="dateDisplay"></div>
             <div class="time" id="timeDisplay"></div>
         </section>
-        
+
         <section class="dvd-image" id="dvdImage">
-            <img src="Assets/image.png" alt="DVD Logo">
+            <img src="Assets/image.png" alt="" role="presentation"
+                 onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%2280%22><rect width=%22200%22 height=%2280%22 rx=%2210%22 fill=%22%23111%22 stroke=%22%234CAF50%22 stroke-width=%223%22/><text x=%22100%22 y=%2246%22 font-family=%22Arial%22 font-size=%2228%22 fill=%22%234CAF50%22 text-anchor=%22middle%22>DVD</text></svg>';">
         </section>
+
+        <div class="corner-flash" id="cornerFlash"></div>
+        <div class="corner-banner" id="cornerBanner">CORNER!</div>
     </main>
 
     <script>
+        // Classic DVD-screensaver style color palette (distinct hues, not just filters)
+        const COLOR_PALETTE = [
+            '#4CAF50', // green
+            '#ff4081', // pink
+            '#2196F3', // blue
+            '#FFEB3B', // yellow
+            '#FF5722', // orange
+            '#9C27B0', // purple
+            '#00E5FF', // cyan
+            '#FF1744'  // red
+        ];
+
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
         class DVDScreensaver {
             constructor() {
                 this.dvdElement = document.getElementById('dvdImage');
                 this.img = this.dvdElement.querySelector('img');
-                
-                // Wait for image to load before starting
-                this.img.addEventListener('load', () => {
-                    this.init();
-                });
-                
-                // If image is already loaded
-                if (this.img.complete) {
-                    this.init();
-                }
+                this.rafId = null;
+
+                this.img.addEventListener('load', () => this.init());
+                if (this.img.complete) this.init();
             }
 
             init() {
                 this.setupInitialPosition();
                 this.setupVelocity();
-                this.setupColors();
+                this.setupColor();
+                this.setupResize();
                 this.startAnimation();
-                this.handleResize();
             }
 
             setupInitialPosition() {
-                // Get screen dimensions
                 this.screenWidth = window.innerWidth;
                 this.screenHeight = window.innerHeight;
-                
-                // Get image dimensions
-                this.imageWidth = this.img.offsetWidth;
-                this.imageHeight = this.img.offsetHeight;
-                
-                // Random starting position (ensuring image stays within bounds)
+                this.imageWidth = this.img.offsetWidth || 120;
+                this.imageHeight = this.img.offsetHeight || 48;
+
                 this.x = Math.random() * (this.screenWidth - this.imageWidth);
                 this.y = Math.random() * (this.screenHeight - this.imageHeight);
-                
-                this.updatePosition();
+
+                this.render();
             }
 
             setupVelocity() {
-                // Random velocity between 1-3 pixels per frame
-                const speed = 1.5 + Math.random() * 1.5;
+                const speed = reducedMotion ? 0.6 : 1.5 + Math.random() * 1.5;
                 const angle = Math.random() * Math.PI * 2;
-                
                 this.velocityX = Math.cos(angle) * speed;
                 this.velocityY = Math.sin(angle) * speed;
             }
 
-            setupColors() {
-                this.colors = ['color-default', 'color-primary', 'color-secondary', 'color-accent'];
-                this.currentColorIndex = 0;
+            setupColor() {
+                this.colorIndex = Math.floor(Math.random() * COLOR_PALETTE.length);
+                this.applyColor();
             }
 
-            updatePosition() {
-                this.dvdElement.style.left = this.x + 'px';
-                this.dvdElement.style.top = this.y + 'px';
+            applyColor() {
+                const color = COLOR_PALETTE[this.colorIndex];
+                document.documentElement.style.setProperty('--glow-color', color);
             }
 
-            changeColor() {
-                // Remove current color class
-                this.dvdElement.className = 'dvd-image';
-                
-                // Add new color class
-                this.currentColorIndex = (this.currentColorIndex + 1) % this.colors.length;
-                this.dvdElement.classList.add(this.colors[this.currentColorIndex]);
+            nextColor() {
+                this.colorIndex = (this.colorIndex + 1) % COLOR_PALETTE.length;
+                this.applyColor();
+            }
+
+            render() {
+                this.dvdElement.style.transform = `translate3d(${this.x}px, ${this.y}px, 0)`;
             }
 
             checkBoundaries() {
                 let bounced = false;
+                const maxX = this.screenWidth - this.imageWidth;
+                const maxY = this.screenHeight - this.imageHeight;
 
-                // Check left and right boundaries
-                if (this.x <= 0 || this.x >= this.screenWidth - this.imageWidth) {
+                const hitLeft = this.x <= 0;
+                const hitRight = this.x >= maxX;
+                const hitTop = this.y <= 0;
+                const hitBottom = this.y >= maxY;
+
+                if (hitLeft || hitRight) {
                     this.velocityX = -this.velocityX;
-                    this.x = Math.max(0, Math.min(this.x, this.screenWidth - this.imageWidth));
+                    this.x = Math.max(0, Math.min(this.x, maxX));
                     bounced = true;
                 }
-
-                // Check top and bottom boundaries
-                if (this.y <= 0 || this.y >= this.screenHeight - this.imageHeight) {
+                if (hitTop || hitBottom) {
                     this.velocityY = -this.velocityY;
-                    this.y = Math.max(0, Math.min(this.y, this.screenHeight - this.imageHeight));
+                    this.y = Math.max(0, Math.min(this.y, maxY));
                     bounced = true;
                 }
 
-                // Change color when bouncing
                 if (bounced) {
-                    this.changeColor();
+                    this.nextColor();
+                }
+
+                // Corner hit: both an X-edge and a Y-edge collide in the same frame
+                const cornerX = hitLeft || hitRight;
+                const cornerY = hitTop || hitBottom;
+                if (cornerX && cornerY) {
+                    this.triggerCornerHit();
                 }
             }
 
+            triggerCornerHit() {
+                const centerX = this.x + this.imageWidth / 2;
+                const centerY = this.y + this.imageHeight / 2;
+                window.dispatchEvent(new CustomEvent('dvd-corner-hit', {
+                    detail: { x: centerX, y: centerY, color: COLOR_PALETTE[this.colorIndex] }
+                }));
+
+                this.dvdElement.classList.remove('corner-hit');
+                // force reflow to restart animation
+                void this.dvdElement.offsetWidth;
+                this.dvdElement.classList.add('corner-hit');
+            }
+
             animate() {
-                // Update position
                 this.x += this.velocityX;
                 this.y += this.velocityY;
-
-                // Check for boundary collisions
                 this.checkBoundaries();
-
-                // Update DOM position
-                this.updatePosition();
-
-                // Continue animation
-                requestAnimationFrame(() => this.animate());
+                this.render();
+                this.rafId = requestAnimationFrame(() => this.animate());
             }
 
             startAnimation() {
                 this.animate();
             }
 
-            handleResize() {
+            setupResize() {
+                let resizeTimeout;
                 window.addEventListener('resize', () => {
-                    this.screenWidth = window.innerWidth;
-                    this.screenHeight = window.innerHeight;
-                    
-                    // Ensure image stays within new boundaries
-                    this.x = Math.min(this.x, this.screenWidth - this.imageWidth);
-                    this.y = Math.min(this.y, this.screenHeight - this.imageHeight);
-                    
-                    this.updatePosition();
+                    clearTimeout(resizeTimeout);
+                    resizeTimeout = setTimeout(() => {
+                        this.screenWidth = window.innerWidth;
+                        this.screenHeight = window.innerHeight;
+                        this.x = Math.max(0, Math.min(this.x, this.screenWidth - this.imageWidth));
+                        this.y = Math.max(0, Math.min(this.y, this.screenHeight - this.imageHeight));
+                        this.render();
+                    }, 100);
                 });
+            }
+
+            destroy() {
+                if (this.rafId) cancelAnimationFrame(this.rafId);
             }
         }
 
@@ -236,41 +368,78 @@
 
             updateDateTime() {
                 const now = new Date();
-                
-                // Format date (e.g., "Fri, May 23, 2025")
-                const dateOptions = { 
-                    weekday: 'short', 
-                    year: 'numeric', 
-                    month: 'short', 
-                    day: 'numeric' 
-                };
-                const formattedDate = now.toLocaleDateString('en-US', dateOptions);
-                
-                // Format time (e.g., "10:30:45 PM")
-                const timeOptions = { 
-                    hour: '2-digit', 
-                    minute: '2-digit', 
-                    second: '2-digit',
-                    hour12: true
-                };
-                const formattedTime = now.toLocaleTimeString('en-US', timeOptions);
-                
-                this.dateElement.textContent = formattedDate;
-                this.timeElement.textContent = formattedTime;
+                const dateOptions = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+                const timeOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true };
+
+                this.dateElement.textContent = now.toLocaleDateString('en-US', dateOptions);
+                this.timeElement.textContent = now.toLocaleTimeString('en-US', timeOptions);
             }
 
             startClock() {
-                // Update every second
-                setInterval(() => {
-                    this.updateDateTime();
-                }, 1000);
+                setInterval(() => this.updateDateTime(), 1000);
             }
         }
 
-        // Initialize both components when the page loads
+        // Corner-hit celebration effects: screen flash, banner, confetti particles
+        class CornerCelebration {
+            constructor() {
+                this.flash = document.getElementById('cornerFlash');
+                this.banner = document.getElementById('cornerBanner');
+                window.addEventListener('dvd-corner-hit', (e) => this.celebrate(e.detail));
+            }
+
+            celebrate({ x, y, color }) {
+                this.flashAt(x, y);
+                this.showBanner(color);
+                if (!reducedMotion) this.burstParticles(x, y, color);
+            }
+
+            flashAt(x, y) {
+                this.flash.style.setProperty('--flash-x', `${x}px`);
+                this.flash.style.setProperty('--flash-y', `${y}px`);
+                this.flash.classList.remove('active');
+                void this.flash.offsetWidth;
+                this.flash.classList.add('active');
+            }
+
+            showBanner(color) {
+                this.banner.style.color = color;
+                this.banner.style.textShadow = `0 0 20px ${color}, 0 0 40px ${color}`;
+                this.banner.classList.remove('active');
+                void this.banner.offsetWidth;
+                this.banner.classList.add('active');
+            }
+
+            burstParticles(x, y, color) {
+                const count = 18;
+                for (let i = 0; i < count; i++) {
+                    const p = document.createElement('div');
+                    p.className = 'particle';
+                    p.style.background = color;
+                    p.style.left = x + 'px';
+                    p.style.top = y + 'px';
+
+                    const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+                    const distance = 80 + Math.random() * 120;
+                    const px = Math.cos(angle) * distance;
+                    const py = Math.sin(angle) * distance;
+                    const rot = (Math.random() - 0.5) * 720;
+
+                    p.style.setProperty('--px', `${px}px`);
+                    p.style.setProperty('--py', `${py}px`);
+                    p.style.setProperty('--pr', `${rot}deg`);
+
+                    document.body.appendChild(p);
+                    requestAnimationFrame(() => p.classList.add('burst'));
+                    setTimeout(() => p.remove(), 950);
+                }
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             new DVDScreensaver();
             new DateTimeDisplay();
+            new CornerCelebration();
         });
     </script>
 </body>
