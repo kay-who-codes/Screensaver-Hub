@@ -1,0 +1,48 @@
+.saver-toolbar {
+    position: fixed;
+    z-index: 100;
+    top: var(--saver-toolbar-top, max(10px, env(safe-area-inset-top)));
+    right: var(--saver-toolbar-right, max(10px, env(safe-area-inset-right)));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    max-width: calc(100vw - 20px);
+    padding: 4px;
+    border: 1px solid #748bac;
+    border-radius: 9px;
+    background: #102035eb;
+    color: #f0f6ff;
+    font: 14px/1.2 system-ui, sans-serif;
+}
+.saver-toolbar a, .saver-toolbar button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 38px;
+    margin: 0;
+    padding: 6px 9px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #f0f6ff;
+    font: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.saver-toolbar a:hover, .saver-toolbar button:hover {
+    background: #30435c;
+    color: #fff;
+}
+.saver-toolbar a:focus-visible, .saver-toolbar button:focus-visible {
+    outline: 2px solid #8cecf1;
+    outline-offset: -2px;
+}
+.saver-toolbar button:disabled { opacity: .6; cursor: default; }
+.saver-toolbar-status:empty { display: none; }
+.saver-toolbar-status { flex-basis: 100%; padding: 4px 9px; }
+.saver-paused .creature, .saver-paused .light-ray, .saver-paused .chaos-btn {
+    animation-play-state: paused;
+}

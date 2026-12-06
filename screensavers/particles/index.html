@@ -16,6 +16,8 @@
         display: block;
     }
 </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
 </head>
 <body>
 <canvas id="canvas"></canvas>
@@ -102,10 +104,13 @@ function connectParticles() {
     }
 }
 
+const playback = ScreensaverControls.mount();
 let lastFrame;
 function animate(now) {
     const elapsed = Math.min(2, (now - (lastFrame ?? now)) / (1000 / 60));
     lastFrame = now;
+    requestAnimationFrame(animate);
+    if (playback.paused) return;
     // Clear canvas with slight opacity to create trails
     ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
     ctx.fillRect(0, 0, width, height);
@@ -116,7 +121,6 @@ function animate(now) {
     });
 
     connectParticles();
-    requestAnimationFrame(animate);
 }
 
 requestAnimationFrame(animate);

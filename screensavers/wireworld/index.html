@@ -12,6 +12,9 @@
   button:disabled { opacity: .5; cursor: default; }
   button:focus-visible { outline: 2px solid #7df3ff; }
 </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
+<style>#pause, #fullscreen { display: none; }</style>
 </head>
 <body>
 <canvas id="board" aria-label="Wireworld circuits with blue electron heads and pink tails"></canvas>
@@ -116,12 +119,7 @@ pauseButton.addEventListener('click', () => {
 });
 stepButton.addEventListener('click', step);
 document.getElementById('reset').addEventListener('click', reset);
-document.getElementById('fullscreen').addEventListener('click', async () => {
-    try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-    } catch { /* Fullscreen may be unavailable. */ }
-});
+const playback = ScreensaverControls.mount({ isPaused: () => !running, togglePause: () => document.getElementById('pause').click() });
 window.addEventListener('resize', resize);
 resize();
 reset();

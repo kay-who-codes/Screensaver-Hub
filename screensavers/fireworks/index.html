@@ -81,6 +81,8 @@
     100% { opacity: 0; }
   }
 </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
 </head>
 <body>
 
@@ -382,8 +384,10 @@ function hexToRgba(hex, alpha) {
 }
 
 // ---- Main loop ----
+const playback = ScreensaverControls.mount();
 function loop(now) {
   requestAnimationFrame(loop);
+  if (playback.paused) return;
 
   // Background fade
   ctx.fillStyle = trailsOn ? 'rgba(0,0,0,0.18)' : '#000';

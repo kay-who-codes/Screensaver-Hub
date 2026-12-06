@@ -130,6 +130,8 @@
             }
         }
     </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
 </head>
 <body>
     <div id="aquarium">
@@ -276,6 +278,8 @@
             bubbleEl.addEventListener('animationend', () => bubbleEl.remove(), { once: true });
         }
 
+        const playback = ScreensaverControls.mount();
+
         // Initialize
         createLightRays();
         createFish(12);
@@ -283,11 +287,11 @@
         createPlants(10);
 
         // Create bubbles periodically
-        setInterval(() => { if (!document.hidden) createBubble(); }, 2000);
+        setInterval(() => { if (!document.hidden && !playback.paused) createBubble(); }, 2000);
 
         // Update lighting
         updateLighting();
-        setInterval(updateLighting, 60000); // Update every minute
+        setInterval(() => { if (!playback.paused) updateLighting(); }, 60000); // Update every minute
     </script>
 </body>
 </html>

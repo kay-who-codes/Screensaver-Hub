@@ -136,6 +136,9 @@
             border-radius: 9999px;
         }
     </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
+<style>#playPause, #fullscreen { display: none; } .header { margin-top: 50px; }</style>
 </head>
 <body>
     <canvas id="canvas"></canvas>
@@ -384,10 +387,12 @@
         }
         
         // Event Listeners
+        const playback = ScreensaverControls.mount({ isPaused: () => !isRunning, togglePause: () => document.getElementById('playPause').click() });
+
         function setupControls() {
             document.getElementById('playPause').addEventListener('click', () => {
                 isRunning = !isRunning;
-                document.getElementById('playPause').textContent = isRunning ? 'Pause' : 'Play';
+                playback.refresh();
             });
             
             document.getElementById('step').addEventListener('click', () => {
@@ -423,11 +428,6 @@
                 generation = 0;
             });
             
-            document.getElementById('fullscreen').addEventListener('click', () => {
-                if (document.documentElement.requestFullscreen) {
-                    document.documentElement.requestFullscreen();
-                }
-            });
             
             const speedSlider = document.getElementById('speed');
             speedSlider.addEventListener('input', () => {

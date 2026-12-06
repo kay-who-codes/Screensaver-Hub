@@ -219,6 +219,9 @@
             to { opacity: 0; transform: scale(0.95); }
         }
     </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
+<style>body { padding-top: 52px; }</style>
 </head>
 <body>
     <div class="container">
@@ -257,6 +260,7 @@
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             // DOM elements
+            const playback = ScreensaverControls.mount();
             const mathDisplay = document.getElementById('math-display');
             const manualModeRadio = document.getElementById('manual-mode');
             const autoModeRadio = document.getElementById('auto-mode');
@@ -341,6 +345,7 @@
             }
             
             function handleAutoModeTick() {
+                if (playback.paused) return;
                 countdown--;
                 
                 if (countdown <= 0) {

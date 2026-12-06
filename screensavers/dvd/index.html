@@ -89,6 +89,8 @@
         }
         .dvd-image img { max-width: 40vw; max-height: 30vh; object-fit: contain; }
     </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
 </head>
 <body>
     <main>
@@ -103,6 +105,7 @@
     </main>
 
     <script>
+        const playback = ScreensaverControls.mount();
         class DVDScreensaver {
             constructor() {
                 this.dvdElement = document.getElementById('dvdImage');
@@ -190,6 +193,8 @@
             animate(now) {
                 const elapsed = Math.min(2, (now - (this.lastFrame ?? now)) / (1000 / 60));
                 this.lastFrame = now;
+                requestAnimationFrame(time => this.animate(time));
+                if (playback.paused) return;
                 // Update position
                 if (elapsed > 0) this.x += this.velocityX * elapsed;
                 this.y += this.velocityY * elapsed;
@@ -200,8 +205,6 @@
                 // Update DOM position
                 this.updatePosition();
 
-                // Continue animation
-                requestAnimationFrame(time => this.animate(time));
             }
 
             startAnimation() {
@@ -260,7 +263,7 @@
             startClock() {
                 // Update every second
                 setInterval(() => {
-                    this.updateDateTime();
+                    if (!playback.paused) this.updateDateTime();
                 }, 1000);
             }
         }

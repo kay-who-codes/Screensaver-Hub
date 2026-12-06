@@ -22,12 +22,13 @@
   :focus-visible { outline: 2px solid #88f2ee; outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) { .controls { transition: none; } }
 </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
 </head>
 <body>
 <canvas id="screen" aria-label="Pixel City animation"></canvas>
 <div class="controls" aria-label="Pixel City controls">
   <label>Sky <select id="time"><option>Cycle</option><option>Dusk</option><option>Night</option><option>Dawn</option></select></label><label>Traffic <input id="traffic" type="range" min="0" max="6" step="1" value="3"></label>
-  <button id="pause" type="button">Pause</button> <button id="full" type="button">Fullscreen</button>
 </div>
 <script>
 'use strict';
@@ -101,25 +102,9 @@ function resize() {
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     redraw = true;
 }
-function togglePause() {
-    paused = !paused;
-    get('pause').textContent = paused ? 'Play' : 'Pause';
-}
-get('pause').textContent = paused ? 'Play' : 'Pause';
-get('pause').addEventListener('click', togglePause);
-get('full').addEventListener('click', async () => {
-    try {
-        if (document.fullscreenElement) await document.exitFullscreen();
-        else await document.documentElement.requestFullscreen();
-    } catch { /* Fullscreen can be restricted by the browser. */ }
-});
-document.addEventListener('fullscreenchange', () => {
-    get('full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
-});
-document.addEventListener('keydown', event => {
-    if (event.code !== 'Space' || event.repeat || event.target.closest?.('button, input, select')) return;
-    event.preventDefault();
-    togglePause();
+ScreensaverControls.mount({
+    isPaused: () => paused,
+    togglePause: () => { paused = !paused; }
 });
 document.querySelector('.controls').addEventListener('input', () => redraw = true);
 document.querySelector('.controls').addEventListener('change', () => redraw = true);

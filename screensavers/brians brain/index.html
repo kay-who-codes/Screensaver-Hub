@@ -71,6 +71,9 @@
         }
         canvas { max-width: 100%; touch-action: none; }
     </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
+<style>#playPause { display: none; } body { padding-top: 48px; }</style>
 </head>
 <body>
     <h1>BRIAN'S BRAIN</h1>
@@ -191,8 +194,11 @@
             document.getElementById('step').disabled = isRunning;
             if (isRunning) start();
             else clearInterval(interval);
+            playback.refresh();
         }
         
+        const playback = ScreensaverControls.mount({ isPaused: () => !isRunning, togglePause: togglePause });
+
         function resetGrid() {
             initGrids();
             generation = 0;

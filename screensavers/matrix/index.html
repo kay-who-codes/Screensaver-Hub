@@ -151,6 +151,9 @@
         letter-spacing:.06em;
     }
 </style>
+<link rel="stylesheet" href="../../AppFiles/controls.css">
+<script src="../../AppFiles/controls.js"></script>
+<style>:root { --saver-toolbar-right: 70px; } @media (max-width: 350px) { :root { --saver-toolbar-right: 10px; --saver-toolbar-top: 65px; } }</style>
 </head>
 <body>
 <canvas id="matrix"></canvas>
@@ -243,8 +246,9 @@
         }
     }
 
+    const playback = ScreensaverControls.mount();
     ctx.font = fontSize + 'px monospace';
-    setInterval(() => { if (!document.hidden) draw(); }, 33);
+    setInterval(() => { if (!document.hidden && !playback.paused) draw(); }, 33);
 
     window.addEventListener('resize', () => {
         canvas.width = window.innerWidth;
