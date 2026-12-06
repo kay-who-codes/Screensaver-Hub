@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel City</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070b14; color: #edf6ff; font: 14px system-ui, sans-serif; }
+  canvas { width: 100vw; height: 100dvh; display: block; }
+  .controls { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; justify-content: center;
+    gap: 8px 14px; align-items: center; padding: 8px; border: 1px solid #718fba66; border-radius: 12px;
+    background: #101d2eed; opacity: .72; transition: opacity .2s; }
+  .controls:hover, .controls:focus-within { opacity: 1; }
+  label { display: flex; align-items: center; gap: 6px; }
+  input[type=range] { width: clamp(66px, 14vw, 112px); accent-color: #6de2e1; }
+  button, select { padding: 6px 9px; font: inherit; color: inherit; background: #1a2d45; border: 1px solid #527399;
+    border-radius: 6px; min-height: 32px; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid #88f2ee; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .controls { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="screen" aria-label="Pixel City animation"></canvas>
+<div class="controls" aria-label="Pixel City controls">
+  <label>Sky <select id="time"><option>Cycle</option><option>Dusk</option><option>Night</option><option>Dawn</option></select></label><label>Traffic <input id="traffic" type="range" min="0" max="6" step="1" value="3"></label>
+  <button id="pause" type="button">Pause</button> <button id="full" type="button">Fullscreen</button>
+</div>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const value = id => Number(get(id).value);
+const canvas = get('screen');
+const ctx = canvas.getContext('2d');
+const TAU = 2 * Math.PI;
+const rand = (min, max) => min + Math.random() * (max - min);
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+let w, h, t = 0;
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let redraw = true;
+
+
+const city=Array.from({length:29},()=>({height:rand(.12,.47),seed:Math.floor(rand(0,9999))}));
+const stars=Array.from({length:90},()=>[Math.random(),rand(.02,.5)]);
+const skyModes={Dusk:.15,Night:.52,Dawn:.86};
+function draw() {
+    const setting=get('time').value;
+    const phase=skyModes[setting]??(.17+t/70)%1;
+    const night=(1-Math.cos(phase*TAU))/2;
+    const sky=ctx.createLinearGradient(0,0,0,h*.84);
+    sky.addColorStop(0,'hsl('+(220+night*16)+',58%,'+(27-night*20)+'%)');
+    sky.addColorStop(1,'hsl('+(18+night*210)+',66%,'+(66-night*49)+'%)');
+    ctx.fillStyle=sky;
+    ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='rgba(226,239,255,'+night*.82+')';
+    for(const [x,y] of stars) ctx.fillRect(Math.floor(x*w),Math.floor(y*h),2,2);
+    const moonX=Math.floor(w*(.17+phase*.68)),moonY=Math.floor(h*(.39-night*.27));
+    ctx.fillStyle=night>.48?'#c4e6ff':'#ffcb8b';
+    ctx.fillRect(moonX-8,moonY-13,16,26);
+    ctx.fillRect(moonX-13,moonY-8,26,16);
+    const unit=Math.ceil(w/city.length);
+    const base=Math.floor(h*.83);
+    for(let i=0;i<city.length;i++) {
+        const building=city[i];
+        const x=i*unit, y=Math.floor(base-building.height*h);
+        ctx.fillStyle=i%2?'#111a30':'#17223b';
+        ctx.fillRect(x,y,unit-2,base-y);
+        if(i%4===0) ctx.fillRect(x+Math.floor(unit/2),y-11,2,11);
+        for(let yy=y+7;yy<base-5;yy+=9) for(let xx=x+3;xx<x+unit-5;xx+=8) {
+            const flicker=(Math.sin(building.seed+xx*.7+yy*.31+Math.floor(t/4)*.17)+1)/2;
+            ctx.fillStyle=flicker<.1+night*.47?(flicker>.33?'#7cc6ed':'#ffc075'):'#283650';
+            ctx.fillRect(xx,yy,4,4);
+        }
+    }
+    ctx.fillStyle='#070c19';
+    ctx.fillRect(0,base,w,h-base);
+    ctx.fillStyle='#3b4a62';
+    ctx.fillRect(0,base+12,w,2);
+    ctx.fillRect(0,base+24,w,2);
+    for(let i=0;i<value('traffic');i++) {
+        const length=clamp(w*.11,36,110);
+        const runway=w+length*2;
+        const x=(t*(45+i*9)+i*runway/6)%runway-length;
+        const y=base+3+(i%2)*12;
+        ctx.fillStyle=i%2?'#9a8bd4':'#44758c';
+        ctx.fillRect(Math.floor(x),y,length,9);
+        ctx.fillStyle='#fff0b5';
+        for(let pos=5;pos<length-3;pos+=9) ctx.fillRect(Math.floor(x)+pos,y+2,5,3);
+    }
+}
+
+function resize() {
+    w = Math.max(1, canvas.clientWidth);
+    h = Math.max(1, canvas.clientHeight);
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    redraw = true;
+}
+function togglePause() {
+    paused = !paused;
+    get('pause').textContent = paused ? 'Play' : 'Pause';
+}
+get('pause').textContent = paused ? 'Play' : 'Pause';
+get('pause').addEventListener('click', togglePause);
+get('full').addEventListener('click', async () => {
+    try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+    } catch { /* Fullscreen can be restricted by the browser. */ }
+});
+document.addEventListener('fullscreenchange', () => {
+    get('full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+});
+document.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.repeat || event.target.closest?.('button, input, select')) return;
+    event.preventDefault();
+    togglePause();
+});
+document.querySelector('.controls').addEventListener('input', () => redraw = true);
+document.querySelector('.controls').addEventListener('change', () => redraw = true);
+window.addEventListener('resize', resize);
+resize();
+let last;
+function frame(now) {
+    const dt = Math.min(.05, (now - (last ?? now)) / 1000);
+    last = now;
+    if (!paused || redraw) {
+        const elapsed = paused ? 0 : dt;
+        t += elapsed;
+        draw(elapsed);
+        redraw = false;
+    }
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

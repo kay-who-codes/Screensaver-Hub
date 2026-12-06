@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070b14; color: #edf6ff; font: 14px system-ui, sans-serif; }
+  canvas { width: 100vw; height: 100dvh; display: block; }
+  .controls { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    max-width: calc(100vw - 24px); width: max-content; display: flex; flex-wrap: wrap; justify-content: center;
+    gap: 8px 14px; align-items: center; padding: 8px; border: 1px solid #718fba66; border-radius: 12px;
+    background: #101d2eed; opacity: .72; transition: opacity .2s; }
+  .controls:hover, .controls:focus-within { opacity: 1; }
+  label { display: flex; align-items: center; gap: 6px; }
+  input[type=range] { width: clamp(66px, 14vw, 112px); accent-color: #6de2e1; }
+  button, select { padding: 6px 9px; font: inherit; color: inherit; background: #1a2d45; border: 1px solid #527399;
+    border-radius: 6px; min-height: 32px; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid #88f2ee; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .controls { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="screen" aria-label="Orbit animation"></canvas>
+<div class="controls" aria-label="Orbit controls">
+  <label>Gravity wells <select id="mode"><option>Add</option><option>Move</option></select></label><button id="reset" type="button">Reset wells</button>
+  <button id="pause" type="button">Pause</button> <button id="full" type="button">Fullscreen</button>
+</div>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const value = id => Number(get(id).value);
+const canvas = get('screen');
+const ctx = canvas.getContext('2d');
+const TAU = 2 * Math.PI;
+const rand = (min, max) => min + Math.random() * (max - min);
+const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+let w, h, t = 0;
+let paused = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let redraw = true;
+
+
+let wells;
+const bodies=Array.from({length:310},()=>({x:rand(-1,1),y:rand(-1,1),vx:rand(-.27,.27),vy:rand(-.27,.27),hue:rand(140,294)}));
+function resetWells() {
+    wells=[{x:-.28,y:-.14,auto:true},{x:.28,y:.14,auto:true}];
+    redraw=true;
+}
+resetWells();
+get('reset').addEventListener('click',resetWells);
+canvas.style.touchAction='none';
+function point(e) {
+    const size=Math.min(w,h)*.5;
+    return {x:(e.offsetX-w/2)/size,y:(e.offsetY-h/2)/size,auto:false};
+}
+let grabbed=null;
+canvas.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary || e.button!==0) return;
+    const p=point(e);
+    if(get('mode').value==='Add') {
+        if(wells.length>=6) wells.shift();
+        wells.push(p);
+    } else {
+        grabbed=wells.reduce((best,well)=>Math.hypot(p.x-well.x,p.y-well.y)<Math.hypot(p.x-best.x,p.y-best.y)?well:best);
+        Object.assign(grabbed,p);
+        canvas.setPointerCapture(e.pointerId);
+    }
+    redraw=true;
+});
+canvas.addEventListener('pointermove',e=>{
+    if(grabbed && e.isPrimary) { Object.assign(grabbed,point(e)); redraw=true; }
+});
+canvas.addEventListener('lostpointercapture',()=>grabbed=null);
+function draw(dt) {
+    const size=Math.min(w,h)*.5;
+    for(const [i,well] of wells.entries()) if(well.auto) {
+        const angle=t*.37+i*Math.PI;
+        well.x=Math.cos(angle)*.35;
+        well.y=Math.sin(angle)*.24;
+    }
+    ctx.fillStyle=redraw?'#070d20':'rgba(7,13,32,'+(1-Math.exp(-dt*5))+')';
+    ctx.fillRect(0,0,w,h);
+    for(const body of bodies) {
+        const oldX=body.x,oldY=body.y;
+        for(const well of wells) {
+            const dx=well.x-body.x,dy=well.y-body.y;
+            const force=.067/Math.pow(dx*dx+dy*dy+.045,1.5);
+            body.vx+=dx*force*dt;
+            body.vy+=dy*force*dt;
+        }
+        body.x+=body.vx*dt;
+        body.y+=body.vy*dt;
+        if(Math.abs(body.x)>w/size/2+.12 || Math.abs(body.y)>h/size/2+.12) {
+            body.x=rand(-1,1);
+            body.y=rand(-1,1);
+            body.vx=rand(-.35,.35);
+            body.vy=rand(-.35,.35);
+            continue;
+        }
+        ctx.strokeStyle=ctx.fillStyle='hsla('+body.hue+',87%,68%,.75)';
+        if(dt===0) ctx.fillRect(w/2+body.x*size,h/2+body.y*size,1.6,1.6);
+        else {
+            ctx.beginPath();
+            ctx.moveTo(w/2+oldX*size,h/2+oldY*size);
+            ctx.lineTo(w/2+body.x*size,h/2+body.y*size);
+            ctx.stroke();
+        }
+    }
+    for(const well of wells) {
+        const x=w/2+well.x*size,y=h/2+well.y*size;
+        ctx.fillStyle='#c4fcff';
+        ctx.beginPath();
+        ctx.arc(x,y,3.5,0,TAU);
+        ctx.fill();
+        ctx.strokeStyle='#72d8ff85';
+        ctx.beginPath();
+        ctx.arc(x,y,11,0,TAU);
+        ctx.stroke();
+    }
+}
+
+function resize() {
+    w = Math.max(1, canvas.clientWidth);
+    h = Math.max(1, canvas.clientHeight);
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    redraw = true;
+}
+function togglePause() {
+    paused = !paused;
+    get('pause').textContent = paused ? 'Play' : 'Pause';
+}
+get('pause').textContent = paused ? 'Play' : 'Pause';
+get('pause').addEventListener('click', togglePause);
+get('full').addEventListener('click', async () => {
+    try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+    } catch { /* Fullscreen can be restricted by the browser. */ }
+});
+document.addEventListener('fullscreenchange', () => {
+    get('full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+});
+document.addEventListener('keydown', event => {
+    if (event.code !== 'Space' || event.repeat || event.target.closest?.('button, input, select')) return;
+    event.preventDefault();
+    togglePause();
+});
+document.querySelector('.controls').addEventListener('input', () => redraw = true);
+document.querySelector('.controls').addEventListener('change', () => redraw = true);
+window.addEventListener('resize', resize);
+resize();
+let last;
+function frame(now) {
+    const dt = Math.min(.05, (now - (last ?? now)) / 1000);
+    last = now;
+    if (!paused || redraw) {
+        const elapsed = paused ? 0 : dt;
+        t += elapsed;
+        draw(elapsed);
+        redraw = false;
+    }
+    requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
