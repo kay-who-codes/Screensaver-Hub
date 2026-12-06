@@ -57,7 +57,7 @@
 
         .dvd-image {
             position: absolute;
-            width: 120px;
+            width: min(120px, 40vw);
             height: auto;
             pointer-events: none;
             user-select: none;
@@ -87,6 +87,7 @@
         .color-default {
             filter: brightness(1);
         }
+        .dvd-image img { max-width: 40vw; max-height: 30vh; object-fit: contain; }
     </style>
 </head>
 <body>
@@ -107,15 +108,8 @@
                 this.dvdElement = document.getElementById('dvdImage');
                 this.img = this.dvdElement.querySelector('img');
                 
-                // Wait for image to load before starting
-                this.img.addEventListener('load', () => {
-                    this.init();
-                });
-                
-                // If image is already loaded
-                if (this.img.complete) {
-                    this.init();
-                }
+                if (this.img.complete) this.init();
+                else this.img.addEventListener('load', () => this.init(), { once: true });
             }
 
             init() {
@@ -193,10 +187,12 @@
                 }
             }
 
-            animate() {
+            animate(now) {
+                const elapsed = Math.min(2, (now - (this.lastFrame ?? now)) / (1000 / 60));
+                this.lastFrame = now;
                 // Update position
-                this.x += this.velocityX;
-                this.y += this.velocityY;
+                if (elapsed > 0) this.x += this.velocityX * elapsed;
+                this.y += this.velocityY * elapsed;
 
                 // Check for boundary collisions
                 this.checkBoundaries();
@@ -205,11 +201,11 @@
                 this.updatePosition();
 
                 // Continue animation
-                requestAnimationFrame(() => this.animate());
+                requestAnimationFrame(time => this.animate(time));
             }
 
             startAnimation() {
-                this.animate();
+                requestAnimationFrame(time => this.animate(time));
             }
 
             handleResize() {
@@ -217,6 +213,8 @@
                     this.screenWidth = window.innerWidth;
                     this.screenHeight = window.innerHeight;
                     
+                    this.imageWidth = this.img.offsetWidth;
+                    this.imageHeight = this.img.offsetHeight;
                     // Ensure image stays within new boundaries
                     this.x = Math.min(this.x, this.screenWidth - this.imageWidth);
                     this.y = Math.min(this.y, this.screenHeight - this.imageHeight);

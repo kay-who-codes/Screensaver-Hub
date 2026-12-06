@@ -28,12 +28,17 @@ let width = canvas.width = window.innerWidth;
 let height = canvas.height = window.innerHeight;
 
 window.addEventListener('resize', () => {
+    const scaleX = window.innerWidth / width;
+    const scaleY = window.innerHeight / height;
     width = canvas.width = window.innerWidth;
     height = canvas.height = window.innerHeight;
+    for (const p of particles) {
+        p.x *= scaleX;
+        p.y *= scaleY;
+    }
 });
 
-// Particle properties
-const particleCount = 150;
+const particleCount = Math.min(220, Math.max(35, Math.round(width * height / 12000)));
 const particles = [];
 
 class Particle {
@@ -50,13 +55,19 @@ class Particle {
         this.color = `hsl(${Math.random() * 360}, 80%, 60%)`;
     }
 
-    update() {
-        this.x += this.vx;
-        this.y += this.vy;
+    update(elapsed) {
+        this.x += this.vx * elapsed;
+        this.y += this.vy * elapsed;
 
         // Bounce off edges
-        if (this.x < 0 || this.x > width) this.vx *= -1;
-        if (this.y < 0 || this.y > height) this.vy *= -1;
+        if (this.x < 0 || this.x > width) {
+            this.x = Math.max(0, Math.min(width, this.x));
+            this.vx *= -1;
+        }
+        if (this.y < 0 || this.y > height) {
+            this.y = Math.max(0, Math.min(height, this.y));
+            this.vy *= -1;
+        }
     }
 
     draw() {
@@ -91,13 +102,16 @@ function connectParticles() {
     }
 }
 
-function animate() {
+let lastFrame;
+function animate(now) {
+    const elapsed = Math.min(2, (now - (lastFrame ?? now)) / (1000 / 60));
+    lastFrame = now;
     // Clear canvas with slight opacity to create trails
     ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
     ctx.fillRect(0, 0, width, height);
 
     particles.forEach(p => {
-        p.update();
+        p.update(elapsed);
         p.draw();
     });
 
@@ -105,7 +119,7 @@ function animate() {
     requestAnimationFrame(animate);
 }
 
-animate();
+requestAnimationFrame(animate);
 </script>
 </body>
 </html>

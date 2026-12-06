@@ -43,7 +43,7 @@
         }
 
         .fish {
-            animation: swim 15s infinite;
+            animation: swim 15s linear infinite;
         }
 
         .coral {
@@ -57,25 +57,19 @@
         }
 
         .bubble {
-            animation: rise 8s infinite;
+            animation: rise 8s linear 1;
             font-size: 20px;
             opacity: 0.6;
         }
 
         /* Animations */
         @keyframes swim {
-            0%, 100% {
-                transform: translateX(-100px) translateY(0) scaleX(1);
-            }
-            25% {
-                transform: translateX(calc(100vw + 100px)) translateY(-50px) scaleX(-1);
-            }
-            50% {
-                transform: translateX(calc(100vw + 100px)) translateY(50px) scaleX(-1);
-            }
-            75% {
-                transform: translateX(-100px) translateY(-30px) scaleX(1);
-            }
+            0% { transform: translate(-100px, 0) scaleX(-1); }
+            25% { transform: translate(50vw, -25px) scaleX(-1); }
+            50% { transform: translate(calc(100vw + 100px), 0) scaleX(-1); }
+            50.1% { transform: translate(calc(100vw + 100px), 0) scaleX(1); }
+            75% { transform: translate(50vw, 25px) scaleX(1); }
+            100% { transform: translate(-100px, 0) scaleX(1); }
         }
 
         @keyframes sway {
@@ -231,10 +225,10 @@
                 fishEl.className = 'creature fish';
                 fishEl.textContent = fish[Math.floor(Math.random() * fish.length)];
                 fishEl.style.top = `${Math.random() * 70 + 10}%`;
-                fishEl.style.left = `${Math.random() * 100}%`;
+                fishEl.style.left = '0';
                 fishEl.style.fontSize = `${Math.random() * 30 + 30}px`;
                 fishEl.style.animationDuration = `${Math.random() * 10 + 15}s`;
-                fishEl.style.animationDelay = `${Math.random() * 5}s`;
+                fishEl.style.animationDelay = '-' + (Math.random() * 25) + 's';
                 aquarium.appendChild(fishEl);
             }
         }
@@ -279,7 +273,7 @@
             bubbleEl.style.animationDuration = `${Math.random() * 5 + 6}s`;
             aquarium.appendChild(bubbleEl);
 
-            setTimeout(() => bubbleEl.remove(), 9000);
+            bubbleEl.addEventListener('animationend', () => bubbleEl.remove(), { once: true });
         }
 
         // Initialize
@@ -289,7 +283,7 @@
         createPlants(10);
 
         // Create bubbles periodically
-        setInterval(createBubble, 2000);
+        setInterval(() => { if (!document.hidden) createBubble(); }, 2000);
 
         // Update lighting
         updateLighting();

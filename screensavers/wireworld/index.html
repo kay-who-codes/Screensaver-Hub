@@ -1,67 +1,132 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Particle Field</title>
-  <style>
-    body { margin:0; overflow:hidden; background:#000; }
-    canvas { display:block; }
-    .back { position:absolute; top:15px; left:15px; padding:10px 20px; background:rgba(0,0,0,0.6); color:white; border:none; border-radius:4px; cursor:pointer; z-index:10; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wireworld</title>
+<style>
+  body { margin: 0; color: #e2f7ff; background: #07111b; font: 15px system-ui, sans-serif; }
+  canvas { width: 100%; height: 100dvh; display: block; }
+  .controls { position: fixed; inset: auto 0 1rem; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+  button { color: inherit; background: #102538; border: 1px solid #32617b; border-radius: .5rem; padding: .6rem .9rem; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 2px solid #7df3ff; }
+</style>
 </head>
 <body>
-  <button class="back" onclick="history.back()">← Back</button>
-  <canvas id="c"></canvas>
+<canvas id="board" aria-label="Wireworld circuits with blue electron heads and pink tails"></canvas>
+<div class="controls">
+  <button id="pause">Pause</button>
+  <button id="step" disabled>Step</button>
+  <button id="reset">Restart circuits</button>
+  <button id="fullscreen">Fullscreen</button>
+</div>
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const cols = 84;
+const rows = 50;
+const EMPTY = 0, WIRE = 1, HEAD = 2, TAIL = 3;
+const colors = ['#07111b', '#ba8a45', '#71efff', '#f879a2'];
+let board = new Uint8Array(cols * rows);
+let next = new Uint8Array(board.length);
+let running = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  <script>
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
-    let particles = [];
-
-    class Particle {
-      constructor() { this.reset(); }
-      reset() {
-        this.x = Math.random() * canvas.width;
-        this.y = Math.random() * canvas.height;
-        this.size = Math.random() * 3 + 1;
-        this.speedX = Math.random() * 2 - 1;
-        this.speedY = Math.random() * 2 - 1;
-      }
-      update() {
-        this.x += this.speedX;
-        this.y += this.speedY;
-        if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
-        if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
-      }
-      draw() {
-        ctx.fillStyle = '#00ffff';
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = '#00ffff';
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
-        ctx.fill();
-      }
+function addCircuit(x, y, width, height, pulses) {
+    const path = [];
+    for (let i = 1; i < width - 1; i++) path.push([x + i, y]);
+    for (let i = 1; i < height - 1; i++) path.push([x + width - 1, y + i]);
+    for (let i = width - 2; i > 0; i--) path.push([x + i, y + height - 1]);
+    for (let i = height - 2; i > 0; i--) path.push([x, y + i]);
+    const indices = path.map(([px, py]) => py * cols + px);
+    for (const index of indices) board[index] = WIRE;
+    for (let i = 0; i < pulses; i++) {
+        const tail = Math.floor(i * indices.length / pulses);
+        board[indices[tail]] = TAIL;
+        board[indices[tail + 1]] = HEAD;
     }
+}
 
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+function reset() {
+    board.fill(EMPTY);
+    addCircuit(4, 4, 76, 42, 8);
+    addCircuit(10, 10, 35, 30, 4);
+    addCircuit(15, 15, 25, 20, 3);
+    addCircuit(49, 10, 24, 13, 3);
+    addCircuit(49, 27, 24, 13, 2);
+    draw();
+}
+
+function step() {
+    for (let y = 1; y < rows - 1; y++) {
+        for (let x = 1; x < cols - 1; x++) {
+            const index = y * cols + x;
+            const cell = board[index];
+            if (cell === HEAD) next[index] = TAIL;
+            else if (cell === TAIL) next[index] = WIRE;
+            else if (cell === EMPTY) next[index] = EMPTY;
+            else {
+                let heads = 0;
+                for (let dy = -1; dy <= 1; dy++) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        if (board[index + dy * cols + dx] === HEAD) heads++;
+                    }
+                }
+                next[index] = heads === 1 || heads === 2 ? HEAD : WIRE;
+            }
+        }
     }
+    [board, next] = [next, board];
+    draw();
+}
 
-    function animate() {
-      ctx.fillStyle = 'rgba(0,0,0,0.1)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      particles.forEach(p => { p.update(); p.draw(); });
-      requestAnimationFrame(animate);
+function draw() {
+    ctx.fillStyle = colors[EMPTY];
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const size = Math.min(canvas.width / cols, canvas.height / (rows + 12));
+    const left = (canvas.width - cols * size) / 2;
+    const top = (canvas.height - (rows + 8) * size) / 2;
+    for (let i = 0; i < board.length; i++) {
+        const cell = board[i];
+        if (cell === EMPTY) continue;
+        ctx.fillStyle = colors[cell];
+        ctx.shadowColor = colors[HEAD];
+        ctx.shadowBlur = cell === HEAD ? size * 1.5 : 0;
+        ctx.fillRect(left + (i % cols) * size, top + Math.floor(i / cols) * size, size * .84, size * .84);
     }
+    ctx.shadowBlur = 0;
+}
 
-    window.addEventListener('resize', resize);
-    resize();
-    for (let i = 0; i < 150; i++) particles.push(new Particle());
-    animate();
+function resize() {
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(canvas.clientWidth * scale);
+    canvas.height = Math.round(canvas.clientHeight * scale);
+    draw();
+}
 
-    document.addEventListener('click', () => document.documentElement.requestFullscreen?.(), { once: true });
-  </script>
+const pauseButton = document.getElementById('pause');
+const stepButton = document.getElementById('step');
+function updateControls() {
+    pauseButton.textContent = running ? 'Pause' : 'Play';
+    stepButton.disabled = running;
+}
+pauseButton.addEventListener('click', () => {
+    running = !running;
+    updateControls();
+});
+stepButton.addEventListener('click', step);
+document.getElementById('reset').addEventListener('click', reset);
+document.getElementById('fullscreen').addEventListener('click', async () => {
+    try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+    } catch { /* Fullscreen may be unavailable. */ }
+});
+window.addEventListener('resize', resize);
+resize();
+reset();
+updateControls();
+setInterval(() => { if (running && !document.hidden) step(); }, 90);
+</script>
 </body>
 </html>

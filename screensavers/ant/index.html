@@ -135,9 +135,22 @@
         function resizeCanvas() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
-            COLS = Math.floor(canvas.width / CELL_SIZE);
-            ROWS = Math.floor(canvas.height / CELL_SIZE);
-            initGrid();
+            const previous = grid;
+            const oldCols = COLS;
+            const oldRows = ROWS;
+            COLS = Math.max(1, Math.floor(canvas.width / CELL_SIZE));
+            ROWS = Math.max(1, Math.floor(canvas.height / CELL_SIZE));
+            if (!previous.length) {
+                initGrid();
+                return;
+            }
+            const dx = Math.floor((COLS - oldCols) / 2);
+            const dy = Math.floor((ROWS - oldRows) / 2);
+            grid = Array.from({ length: ROWS }, (_, y) =>
+                Array.from({ length: COLS }, (_, x) => previous[y - dy]?.[x - dx] ?? 0)
+            );
+            antX = Math.max(0, Math.min(COLS - 1, antX + dx));
+            antY = Math.max(0, Math.min(ROWS - 1, antY + dy));
         }
         
         function initGrid() {

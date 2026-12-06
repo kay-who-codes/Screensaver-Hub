@@ -23,7 +23,7 @@
     opacity: 0; transition: opacity 0.4s ease;
     z-index: 10;
   }
-  body:hover .controls, .controls:hover, .controls.show { opacity: 1; }
+  body:hover .controls, .controls:focus-within, .controls.show { opacity: 1; }
 
   .btn {
     background: rgba(255,255,255,0.12);
@@ -61,7 +61,7 @@
 <div id="layerB" class="bg-layer"></div>
 
 <div class="progress" id="progress"></div>
-<div class="caption" id="caption"></div>
+<div class="caption" id="caption" role="status"></div>
 
 <div class="controls" id="controls">
   <button class="btn" id="prevBtn" title="Previous">&#8592;</button>
@@ -90,8 +90,9 @@
   var isPlaying = true;
   var intervalSec = 15;
   var timerId = null;
-  var progressStart = null;
-  var progressRAF = null;
+  var activeRequest = 0;
+  var cancelLoad = null;
+  var loading = false;
   var history = [];
   var historyIndex = -1;
 
@@ -100,39 +101,63 @@
     return 'https://picsum.photos/seed/' + seed + '/1920/1080';
   }
 
-  function preloadAndShow(url, pushHistory) {
-    var img = new Image();
-    img.onload = function() {
-      var current = showingA ? layerA : layerB;
-      var next = showingA ? layerB : layerA;
+  function preloadAndShow(url, index, retries = 1) {
+    clearTimeout(timerId);
+    stopProgressBar();
+    cancelLoad?.();
+    loading = true;
+    const request = ++activeRequest;
+    const img = new Image();
+    caption.textContent = '';
+    caption.classList.remove('show');
+    const timeout = setTimeout(fail, 8000);
+    cancelLoad = () => {
+      loading = false;
+      clearTimeout(timeout);
+      img.onload = img.onerror = null;
+    };
+
+    img.onload = () => {
+      if (request !== activeRequest) return;
+      cancelLoad();
+      const current = showingA ? layerA : layerB;
+      const next = showingA ? layerB : layerA;
       next.style.backgroundImage = 'url(' + url + ')';
       next.classList.add('active');
       current.classList.remove('active');
       showingA = !showingA;
-      if (pushHistory) {
-        history = history.slice(0, historyIndex + 1);
+      if (index === history.length) {
         history.push(url);
-        historyIndex = history.length - 1;
+        if (history.length > 50) history.shift();
+        index = history.length - 1;
       }
+      historyIndex = index;
+      restartTimer();
     };
-    img.onerror = function() {
-      // try another seed if load fails
-      preloadAndShow(randomImageUrl(), pushHistory);
-    };
+
+    function fail() {
+      if (request !== activeRequest) return;
+      cancelLoad();
+      if (retries && index === history.length) {
+        preloadAndShow(randomImageUrl(), index, retries - 1);
+        return;
+      }
+      caption.textContent = 'Could not load a photo. Check your connection or try Next.';
+      caption.classList.add('show');
+      restartTimer();
+    }
+
+    img.onerror = fail;
     img.src = url;
   }
 
   function nextImage() {
-    preloadAndShow(randomImageUrl(), true);
-    restartTimer();
+    const index = historyIndex + 1;
+    preloadAndShow(history[index] ?? randomImageUrl(), index);
   }
 
   function prevImage() {
-    if (historyIndex > 0) {
-      historyIndex--;
-      preloadAndShow(history[historyIndex], false);
-    }
-    restartTimer();
+    if (historyIndex > 0) preloadAndShow(history[historyIndex - 1], historyIndex - 1);
   }
 
   function updatePlayPauseIcon() {
@@ -140,7 +165,6 @@
   }
 
   function startProgressBar() {
-    cancelAnimationFrame(progressRAF);
     progress.style.transition = 'none';
     progress.style.width = '0%';
     void progress.offsetWidth;
@@ -156,7 +180,7 @@
 
   function restartTimer() {
     clearTimeout(timerId);
-    if (isPlaying) {
+    if (isPlaying && !loading) {
       startProgressBar();
       timerId = setTimeout(nextImage, intervalSec * 1000);
     }
@@ -192,6 +216,7 @@
   });
 
   document.addEventListener('keydown', function(e) {
+    if (e.target.closest?.('input, button')) return;
     if (e.code === 'Space') { e.preventDefault(); if (isPlaying) pause(); else play(); }
     if (e.code === 'ArrowRight') nextImage();
     if (e.code === 'ArrowLeft') prevImage();
@@ -208,8 +233,7 @@
   });
 
   // init
-  preloadAndShow(randomImageUrl(), true);
-  restartTimer();
+  nextImage();
 })();
 </script>
 

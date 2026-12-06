@@ -156,6 +156,11 @@
             <button id="playPause">Pause</button>
             <button id="step">Step</button>
             <button id="random">Random</button>
+            <select id="pattern" aria-label="Conway pattern">
+                <option value="">Load pattern</option>
+                <option value="glider">Glider</option>
+                <option value="pulsar">Pulsar</option>
+            </select>
             <button id="clear">Clear</button>
             <button id="fullscreen">Fullscreen</button>
             <input type="range" id="speed" min="1" max="20" value="8" style="width:140px;">
@@ -186,7 +191,7 @@
         let nextGrid = [];
         let generation = 0;
         let isRunning = true;
-        let speed = 80; // ms per tick
+        let speed = 140; // ms per tick
         let currentRuleset = 0; // 0: Conway, 1: Brian's Brain, 2: Wireworld
         
         const rulesets = [
@@ -215,7 +220,7 @@
         function resize() {
             canvas.width = window.innerWidth;
             canvas.height = window.innerHeight;
-            CELL_SIZE = Math.max(4, Math.floor(Math.min(canvas.width / WIDTH, canvas.height / HEIGHT)));
+            CELL_SIZE = Math.max(1, Math.floor(Math.min(canvas.width / WIDTH, canvas.height / HEIGHT)));
         }
         
         function initGrid() {
@@ -231,8 +236,16 @@
                     } else if (currentRuleset === 1) {
                         grid[y][x] = Math.random() > 0.85 ? 1 : 0; // firing seeds
                     } else {
-                        grid[y][x] = Math.random() > 0.6 ? 1 : 0; // wire
+                        grid[y][x] = 0;
                     }
+                }
+            }
+            if (currentRuleset === 2) {
+                for (let y = 12; y < HEIGHT - 10; y += 12) {
+                    const left = 8 + Math.floor(Math.random() * 30);
+                    for (let x = left; x < WIDTH - 8; x++) grid[y][x] = 1;
+                    grid[y][left] = 3;
+                    grid[y][left + 1] = 2;
                 }
             }
             generation = 0;
@@ -352,16 +365,19 @@
             }
         }
         
-        function gameLoop() {
-            if (isRunning) {
-                updateGrid();
-            }
+        let lastTick = 0;
+        function gameLoop(now) {
+            requestAnimationFrame(gameLoop);
+            if (now - lastTick < speed) return;
+            lastTick = now;
+            if (isRunning) updateGrid();
             draw();
             document.getElementById('gen').textContent = generation;
         }
-        
+
         function setRuleset(index) {
             currentRuleset = index;
+            document.getElementById('pattern').hidden = index !== 0;
             document.getElementById('currentRule').textContent = rulesets[index].name;
             document.getElementById('ruleDesc').innerHTML = rulesets[index].desc;
             randomize();
@@ -382,6 +398,25 @@
             });
             
             document.getElementById('random').addEventListener('click', randomize);
+            const pattern = document.getElementById('pattern');
+            pattern.addEventListener('change', () => {
+                if (!pattern.value) return;
+                initGrid();
+                generation = 0;
+                const x = Math.floor(WIDTH / 2);
+                const y = Math.floor(HEIGHT / 2);
+                if (pattern.value === 'glider') {
+                    for (const [dx, dy] of [[0,-1],[1,0],[-1,1],[0,1],[1,1]]) grid[y + dy][x + dx] = 1;
+                } else {
+                    for (const a of [-6, -1, 1, 6]) {
+                        for (const b of [-4, -3, -2, 2, 3, 4]) {
+                            grid[y + a][x + b] = grid[y + b][x + a] = 1;
+                        }
+                    }
+                }
+                pattern.value = '';
+                draw();
+            });
             
             document.getElementById('clear').addEventListener('click', () => {
                 initGrid();
@@ -441,6 +476,7 @@
             
             // Keyboard
             document.addEventListener('keydown', (e) => {
+                if (e.target.closest?.('button, input, select')) return;
                 if (e.key === ' ') {
                     isRunning = !isRunning;
                     document.getElementById('playPause').textContent = isRunning ? 'Pause' : 'Play';
@@ -475,25 +511,8 @@
             setRuleset(0);
             setupControls();
             
-            // Main loop
-            setInterval(() => {
-                gameLoop();
-            }, 40); // smooth drawing
-            
-            // Simulation tick (variable speed)
-            setInterval(() => {
-                if (isRunning) {
-                    updateGrid();
-                }
-            }, 60); // base tick rate, speed slider affects visual feel more
-            
-            // Periodic random boost
-            setInterval(() => {
-                if (Math.random() < 0.15 && isRunning) {
-                    randomize();
-                }
-            }, 45000);
-            
+            requestAnimationFrame(gameLoop);
+
             window.addEventListener('resize', () => {
                 resize();
             });

@@ -92,7 +92,7 @@
   <button class="btn active" id="btnAuto">Auto</button>
   <button class="btn" id="btnTrails">Trails: On</button>
   <button class="btn" id="btnStars">Stars: On</button>
-  <button class="btn" id="btnSound">Sound: Off</button>
+  <button class="btn" id="btnFlash">Flashes: On</button>
 </div>
 
 <script>
@@ -111,6 +111,7 @@ window.addEventListener('resize', () => {
 let autoLaunch = true;
 let trailsOn   = true;
 let starsOn    = true;
+let flashesOn = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---- Stars ----
 const STAR_COUNT = 200;
@@ -178,7 +179,7 @@ class Particle {
     const alpha = Math.max(0, this.life / this.maxLife);
 
     // trail
-    for (let i = 0; i < this.trail.length; i++) {
+    for (let i = 0; trailsOn && i < this.trail.length; i++) {
       const t = this.trail[i];
       const ta = alpha * (i / this.trail.length) * 0.4;
       ctx.beginPath();
@@ -212,7 +213,7 @@ class Rocket {
     this.x = x;
     this.y = H + 10;
     this.targetY = targetY;
-    const speed = 8 + Math.random() * 5;
+    const speed = Math.max(8, Math.sqrt(0.2 * (this.y - this.targetY))) + Math.random() * 3;
     const angle = (Math.PI * 1.5) + (Math.random() - 0.5) * 0.25;
     this.vx = Math.cos(angle) * speed * 0.25;
     this.vy = -speed;
@@ -236,7 +237,7 @@ class Rocket {
   }
 
   draw() {
-    for (let i = 0; i < this.trail.length; i++) {
+    for (let i = 0; trailsOn && i < this.trail.length; i++) {
       const t = this.trail[i];
       const a = (i / this.trail.length) * 0.8;
       const r = 2 * (i / this.trail.length);
@@ -325,7 +326,7 @@ class Rocket {
     }
 
     particles.push(...parts);
-    flashes.push({ x: cx, y: cy, r: 0, maxR: 80 + Math.random()*40, alpha: 0.6, color: palette[0] });
+    if (flashesOn) flashes.push({ x: cx, y: cy, r: 0, maxR: 80 + Math.random()*40, alpha: 0.6, color: palette[0] });
   }
 }
 
@@ -349,7 +350,8 @@ function maybeAutoLaunch(now) {
 
 // ---- Click to launch ----
 canvas.addEventListener('click', (e) => {
-  const targetY = H * 0.05 + Math.random() * H * 0.3;
+  if (rockets.length >= 18) return;
+  const targetY = Math.min(H * 0.82, Math.max(H * 0.08, e.clientY));
   rockets.push(new Rocket(e.clientX, targetY));
 });
 
@@ -384,7 +386,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 
   // Background fade
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
+  ctx.fillStyle = trailsOn ? 'rgba(0,0,0,0.18)' : '#000';
   ctx.fillRect(0, 0, W, H);
 
   if (starsOn) drawStars();
@@ -430,10 +432,17 @@ document.getElementById('btnStars').addEventListener('click', function() {
   this.classList.toggle('active', starsOn);
 });
 
-// Sound button (placeholder — no audio API needed)
-document.getElementById('btnSound').addEventListener('click', function() {
-  this.textContent = 'Sound: Off';
+const flashButton = document.getElementById('btnFlash');
+function updateFlashButton() {
+  flashButton.textContent = 'Flashes: ' + (flashesOn ? 'On' : 'Off');
+  flashButton.setAttribute('aria-pressed', flashesOn);
+}
+flashButton.addEventListener('click', () => {
+  flashesOn = !flashesOn;
+  if (!flashesOn) flashes.length = 0;
+  updateFlashButton();
 });
+updateFlashButton();
 </script>
 </body>
 </html>

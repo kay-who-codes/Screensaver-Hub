@@ -167,7 +167,7 @@
     <p class="label">Presets</p>
     <div class="swatch-grid" id="swatchGrid"></div>
     <p class="label">Special</p>
-    <div class="chaos-btn" id="chaosBtn">Chaos Mode</div>
+    <button class="chaos-btn" id="chaosBtn">Chaos Mode</button>
 </div>
 
 <script>
@@ -188,7 +188,7 @@
         columns = Math.floor(canvas.width / fontSize);
         drops = [];
         for (let i = 0; i < columns; i++) {
-            drops[i] = Math.floor(Math.random() * -100) - 1;
+            drops[i] = Math.floor(Math.random() * (canvas.height / fontSize + 25)) - 25;
         }
     }
     initDrops();
@@ -244,11 +244,12 @@
     }
 
     ctx.font = fontSize + 'px monospace';
-    setInterval(draw, 33);
+    setInterval(() => { if (!document.hidden) draw(); }, 33);
 
     window.addEventListener('resize', () => {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
+        ctx.font = fontSize + 'px monospace';
         initDrops();
     });
 
@@ -260,10 +261,11 @@
 
     Object.keys(presets).forEach(key => {
         const p = presets[key];
-        const el = document.createElement('div');
+        const el = document.createElement('button');
         el.className = 'swatch';
         el.style.background = p.swatch;
         el.title = p.name;
+        el.setAttribute('aria-label', p.name);
         el.dataset.key = key;
         el.addEventListener('click', () => setMode(key));
         swatchGrid.appendChild(el);
@@ -274,18 +276,21 @@
     function refreshActiveStates(){
         document.querySelectorAll('.swatch').forEach(s => {
             s.classList.toggle('active', mode === s.dataset.key);
+            s.setAttribute('aria-pressed', mode === s.dataset.key);
         });
         chaosBtn.classList.toggle('active', mode === 'chaos');
+        chaosBtn.setAttribute('aria-pressed', mode === 'chaos');
     }
 
     function setMode(key){
         mode = key;
-        localStorage.setItem(STORAGE_KEY, key);
+        try { localStorage.setItem(STORAGE_KEY, key); } catch { /* Storage may be unavailable. */ }
         refreshActiveStates();
     }
 
     // Restore saved preference
-    const saved = localStorage.getItem(STORAGE_KEY);
+    let saved;
+    try { saved = localStorage.getItem(STORAGE_KEY); } catch { /* Use the default palette. */ }
     if (saved && (presets[saved] || saved === 'chaos')) {
         mode = saved;
     }

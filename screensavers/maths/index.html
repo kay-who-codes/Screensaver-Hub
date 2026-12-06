@@ -112,6 +112,10 @@
         }
 
         .math-display {
+            width: 100%;
+            border: 0;
+            color: inherit;
+            font-family: inherit;
             min-height: 300px;
             display: flex;
             flex-direction: column;
@@ -243,7 +247,7 @@
             </div>
         </div>
         
-        <div class="math-display" id="math-display"></div>
+        <button type="button" class="math-display" id="math-display" aria-live="polite"></button>
         
         <div class="controls">
             <div class="timer-display" id="timer-display"></div>
@@ -313,7 +317,8 @@
             }
             
             function updateInterval() {
-                interval = parseInt(intervalInput.value) || 4;
+                interval = Math.min(60, Math.max(2, parseInt(intervalInput.value, 10) || 4));
+                intervalInput.value = interval;
                 if (autoMode) {
                     stopAutoMode();
                     startAutoMode();
@@ -337,7 +342,6 @@
             
             function handleAutoModeTick() {
                 countdown--;
-                updateTimerDisplay();
                 
                 if (countdown <= 0) {
                     if (isShowingProblem) {
@@ -352,6 +356,7 @@
                     }
                     updateDisplay();
                 }
+                updateTimerDisplay();
             }
             
             function updateTimerDisplay() {
@@ -422,24 +427,11 @@
                         divisor = divisor / 10;
                     }
                     
-                    // Calculate the raw result
-                    let result = dividend / divisor;
-                    // Round to 1 decimal place to ensure simple solutions
-                    currentSolution = Math.round(result * 10) / 10;
-                    
-                    // Additional check for repeating decimals that might have been rounded to multiple decimal places
-                    if (currentSolution.toString().split('.')[1]?.length > 1) {
-                        // Force to 1 decimal place if needed
-                        currentSolution = currentSolution.toFixed(1);
-                    }
-                    
-                    // Create the problem string
-                    currentProblem = `${dividend} ÷ ${divisor} = ?`;
-                    
-                    // Clean up solution if it's a whole number (remove .0)
-                    if (currentSolution.toString().endsWith('.0')) {
-                        currentSolution = currentSolution.toString().slice(0, -2);
-                    }
+                    const result = dividend / divisor;
+                    const rounded = Math.round(result * 10) / 10;
+                    const approximate = Math.abs(result - rounded) > 1e-9;
+                    currentProblem = dividend + ' ÷ ' + divisor + (approximate ? ' ≈ ?' : ' = ?');
+                    currentSolution = (approximate ? '≈ ' : '') + rounded;
                 }
             }
             

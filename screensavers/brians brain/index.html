@@ -69,6 +69,7 @@
             font-size: 18px;
             text-shadow: 0 0 10px #0ff;
         }
+        canvas { max-width: 100%; touch-action: none; }
     </style>
 </head>
 <body>
@@ -76,6 +77,7 @@
     
     <div class="controls">
         <button id="playPause">PAUSE</button>
+        <button id="step" disabled>STEP</button>
         <button id="reset">RESET</button>
         <button id="random">RANDOM</button>
         <label>
@@ -120,7 +122,7 @@
         function resizeCanvas() {
             const maxW = window.innerWidth - 40;
             const maxH = window.innerHeight - 140;
-            CELL_SIZE = Math.max(4, Math.floor(Math.min(maxW / WIDTH, maxH / HEIGHT)));
+            CELL_SIZE = Math.max(1, Math.floor(Math.min(maxW / WIDTH, maxH / HEIGHT)));
             canvas.width = WIDTH * CELL_SIZE;
             canvas.height = HEIGHT * CELL_SIZE;
         }
@@ -186,6 +188,7 @@
         function togglePause() {
             isRunning = !isRunning;
             document.getElementById('playPause').textContent = isRunning ? 'PAUSE' : 'PLAY';
+            document.getElementById('step').disabled = isRunning;
             if (isRunning) start();
             else clearInterval(interval);
         }
@@ -213,21 +216,30 @@
         let isDrawing = false;
         function paint(e) {
             const rect = canvas.getBoundingClientRect();
-            const x = Math.floor((e.clientX - rect.left) / CELL_SIZE);
-            const y = Math.floor((e.clientY - rect.top) / CELL_SIZE);
+            const x = Math.floor((e.clientX - rect.left) * WIDTH / rect.width);
+            const y = Math.floor((e.clientY - rect.top) * HEIGHT / rect.height);
             if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
                 grid[y][x] = 1;
                 draw();
             }
         }
         
-        canvas.addEventListener('mousedown', e => { isDrawing = true; paint(e); });
-        canvas.addEventListener('mousemove', e => { if (isDrawing) paint(e); });
-        canvas.addEventListener('mouseup', () => isDrawing = false);
-        canvas.addEventListener('mouseleave', () => isDrawing = false);
-        
+        canvas.addEventListener('pointerdown', e => {
+            if (!e.isPrimary || e.button !== 0) return;
+            canvas.setPointerCapture(e.pointerId);
+            isDrawing = true;
+            paint(e);
+        });
+        canvas.addEventListener('pointermove', e => { if (e.isPrimary && isDrawing) paint(e); });
+        canvas.addEventListener('lostpointercapture', () => isDrawing = false);
+
         // Controls
         document.getElementById('playPause').addEventListener('click', togglePause);
+        document.getElementById('step').addEventListener('click', () => {
+            if (isRunning) return;
+            update();
+            draw();
+        });
         document.getElementById('reset').addEventListener('click', resetGrid);
         document.getElementById('random').addEventListener('click', randomize);
         
@@ -240,6 +252,7 @@
         });
         
         document.addEventListener('keydown', e => {
+            if (e.target.closest?.('button, input')) return;
             if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); togglePause(); }
             else if (e.key.toLowerCase() === 'r') randomize();
             else if (e.key.toLowerCase() === 'c') resetGrid();
